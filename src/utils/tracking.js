@@ -1,19 +1,61 @@
 // src/utils/tracking.js
-// Helper central de rastreamento. Toda chamada ao Meta Pixel passa por aqui,
-// o que facilita adicionar GA4 ou Conversions API no futuro em um único lugar.
+
+// Helper central de rastreamento Garimpo Urbano.
+
+// ======================================================
+// EVENTOS PADRONIZADOS DA META
+// ======================================================
 
 export const trackEvent = (eventName, params = {}) => {
-  if (typeof window !== 'undefined' && window.fbq) {
+  if (
+    typeof window === 'undefined' ||
+    typeof window.fbq !== 'function'
+  ) {
+    return;
+  }
+
+  try {
     window.fbq('track', eventName, params);
+  } catch (error) {
+    console.warn('[Tracking]', eventName, error);
   }
 };
 
-// Eventos semânticos do funil Garimpo Urbano
+// ======================================================
+// EVENTOS PERSONALIZADOS DA META
+// ======================================================
+
+export const trackCustomEvent = (
+  eventName,
+  params = {},
+) => {
+  if (
+    typeof window === 'undefined' ||
+    typeof window.fbq !== 'function'
+  ) {
+    return;
+  }
+
+  try {
+    window.fbq('trackCustom', eventName, params);
+  } catch (error) {
+    console.warn('[Tracking]', eventName, error);
+  }
+};
+
+// ======================================================
+// EVENTOS EXISTENTES DO FUNIL
+// ======================================================
+
 export const trackLead = (origem) =>
-  trackEvent('Lead', { content_name: origem });
+  trackEvent('Lead', {
+    content_name: origem,
+  });
 
 export const trackContact = () =>
-  trackEvent('Contact', { content_name: 'WhatsApp' });
+  trackEvent('Contact', {
+    content_name: 'WhatsApp',
+  });
 
 export const trackViewContent = (
   nome,
@@ -39,4 +81,20 @@ export const trackInitiateCheckout = (
   });
 
 export const trackCompleteRegistration = () =>
-  trackEvent('CompleteRegistration', { content_name: 'download_ebook' });
+  trackEvent('CompleteRegistration', {
+    content_name: 'download_ebook',
+  });
+
+// ======================================================
+// EVENTOS PERSONALIZADOS DA MENTORIA
+// ======================================================
+
+export const trackMentoringCTA = (
+  source,
+  destination = '#oferta',
+) =>
+  trackCustomEvent('MentoringCTAClick', {
+    content_name: 'Mentoria Garimpo Urbano',
+    cta_source: source,
+    cta_destination: destination,
+  });

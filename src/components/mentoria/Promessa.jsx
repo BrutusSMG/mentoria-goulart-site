@@ -1,192 +1,605 @@
-// src/components/mentoria/SecondaryPromise.jsx
+// src/components/mentoria/Promessa.jsx
 
 import Image from 'next/image';
-import { Cpu, Car, Gem, Recycle, PlaySquare, MessageCircle, BookOpen, Award, Sparkles } from 'lucide-react';
+
+import {
+  Cpu,
+  Car,
+  Gem,
+  ScanLine,
+  BatteryCharging,
+  Factory,
+  FlaskConical,
+  PlayCircle,
+  MessageCircle,
+  BookOpen,
+  ShieldCheck,
+} from 'lucide-react';
+
+// ======================================================
+// FONTES DE METAIS PRECIOSOS
+// ======================================================
+
+const materials = [
+  {
+    icon: Cpu,
+    title: 'Resíduos Eletrônicos',
+    metal: 'Ouro · Prata',
+    tone: 'gold',
+    description:
+      'Placas de circuito, processadores, memórias e componentes eletrônicos que podem conter metais de interesse econômico.',
+  },
+  {
+    icon: Car,
+    title: 'Catalisadores Automotivos',
+    metal: 'Paládio · Platina · Ródio',
+    tone: 'silver',
+    description:
+      'Componentes automotivos que podem conter metais do grupo da platina, utilizados em aplicações industriais.',
+  },
+  {
+    icon: Gem,
+    title: 'Resíduos de Joalheria',
+    metal: 'Ouro · Prata',
+    tone: 'gold',
+    description:
+      'Limalhas, ligas metálicas, peças danificadas e resíduos provenientes das atividades de ourivesaria.',
+  },
+  {
+    icon: ScanLine,
+    title: 'Radiografias Antigas',
+    metal: 'Prata',
+    tone: 'silver',
+    description:
+      'Filmes radiográficos convencionais que podem conter prata em sua composição.',
+  },
+  {
+    icon: BatteryCharging,
+    title: 'Baterias Específicas',
+    metal: 'Prata',
+    tone: 'silver',
+    description:
+      'Determinadas baterias de óxido de prata, utilizadas em relógios e pequenos dispositivos eletrônicos.',
+  },
+  {
+    icon: Factory,
+    title: 'Resíduos Industriais',
+    metal: 'Metais diversos',
+    tone: 'gold',
+    description:
+      'Materiais provenientes de diferentes atividades produtivas, cujo potencial depende da composição e da origem.',
+  },
+];
+
+// ======================================================
+// DIFERENCIAIS EDUCACIONAIS
+// ======================================================
+
+const benefits = [
+  {
+    icon: FlaskConical,
+    title: 'Fundamentação Científica',
+    description:
+      'Compreenda os princípios químicos e metalúrgicos que fundamentam os processos de recuperação e refino.',
+  },
+  {
+    icon: PlayCircle,
+    title: 'Aprendizado no Seu Ritmo',
+    description:
+      'Estude por meio de aulas gravadas, organizadas em uma jornada progressiva de aprendizagem.',
+  },
+  {
+    icon: MessageCircle,
+    title: 'Orientação Individual',
+    description:
+      'Conte com 12 meses de acompanhamento privado pelo WhatsApp com o Professor Goulart.',
+  },
+  {
+    icon: BookOpen,
+    title: 'Biblioteca Educacional',
+    description:
+      'Aprofunde seus conhecimentos com o livro digital, a pesquisa acadêmica do professor e materiais complementares.',
+  },
+];
+
+// ======================================================
+// COMPONENTE PRINCIPAL
+// ======================================================
 
 const SecondaryPromise = () => {
-  // Dados dos Materiais (Com as tags de metal de volta)
-  const materials = [
-    {
-      icon: <Cpu className="w-8 h-8 text-[#d89900]" />,
-      title: "Resíduos Eletrônicos",
-      metal: "Rende Ouro e Prata",
-      metalColor: "text-[#d89900] bg-[#d89900]/10 border-[#d89900]/30",
-      glow: "group-hover:shadow-[0_0_30px_rgba(216,153,0,0.15)]",
-      description: "Placas de celulares, computadores e memórias RAM que são descartadas aos montes todos os dias.",
-    },
-    {
-      icon: <Car className="w-8 h-8 text-[#C0C0C0]" />,
-      title: "Catalisadores Automotivos",
-      metal: "Rende Paládio e Platina",
-      metalColor: "text-[#C0C0C0] bg-[#C0C0C0]/10 border-[#C0C0C0]/30",
-      glow: "group-hover:shadow-[0_0_30px_rgba(192,192,192,0.15)]",
-      description: "Peças de escapamento velhas que escondem metais valiosos como Platina e Paládio.",
-    },
-    {
-      icon: <Gem className="w-8 h-8 text-[#d89900]" />,
-      title: "Resíduos de Joalheria",
-      metal: "Rende Ouro Puro",
-      metalColor: "text-[#d89900] bg-[#d89900]/10 border-[#d89900]/30",
-      glow: "group-hover:shadow-[0_0_30px_rgba(216,153,0,0.15)]",
-      description: "Pó de ourives, limalhas e peças quebradas que podem ser purificadas e reaproveitadas.",
-    },
-    {
-      icon: <Recycle className="w-8 h-8 text-[#C0C0C0]" />,
-      title: "Radiografias Antigas",
-      metal: "Rende Prata Pura",
-      metalColor: "text-[#C0C0C0] bg-[#C0C0C0]/10 border-[#C0C0C0]/30",
-      glow: "group-hover:shadow-[0_0_30px_rgba(192,192,192,0.15)]",
-      description: "Chapas de Raio-X velhas que possuem uma quantidade surpreendente de Prata pura escondida.",
-    }
-  ];
-
-  // Dados dos Benefícios
-  const benefits = [
-    {
-      icon: <Award className="w-7 h-7 text-[#d89900]" />,
-      title: "Conhecimento de Qualidade",
-      description: "O método validado pelos mais de 30 anos de experiência prática do Prof. Goulart."
-    },
-    {
-      icon: <PlaySquare className="w-7 h-7 text-[#d89900]" />,
-      title: "Aprenda no seu ritmo",
-      description: "Siga um passo a passo detalhado em vídeo e avance no seu próprio tempo, revendo as técnicas sempre que precisar."
-    },
-    {
-      icon: <MessageCircle className="w-7 h-7 text-[#d89900]" />,
-      title: "Suporte Direto",
-      description: "Tire dúvidas diretamente com o Prof. Goulart e com outros alunos praticantes."
-    },
-    {
-      icon: <BookOpen className="w-7 h-7 text-[#d89900]" />,
-      title: "Guias Práticos",
-      description: "Receba materiais de apoio que você consulta direto na sua bancada de trabalho."
-    },    
-
-  ];
-
   return (
-    <section className="bg-zinc-950 text-white py-20 px-4 relative overflow-hidden">
-      
-      {/* Efeito de luz de fundo sutil */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-200 h-100 bg-[#d89900]/5 blur-[120px] rounded-full pointer-events-none"></div>
+    <section
+      id="proposta-de-valor"
+      aria-labelledby="promessa-title"
+      className="relative isolate overflow-hidden
+        border-b border-[#B18C3E]/20
+        bg-[#090909] text-[#F2F2F2]"
+    >
 
-      <div className="container mx-auto max-w-6xl relative z-10">
-        
-        {/* ========================================================= */}
-        {/* 1. SEÇÃO DE DOR E IDENTIFICAÇÃO (Perguntas Retóricas) */}
-        {/* ========================================================= */}
-        <div className="max-w-6xl mx-auto mb-16">
-          
-          {/* Trocamos lg: por md: para forçar o lado a lado em notebooks e tablets */}
-          <div className="flex flex-col md:flex-row items-center gap-8 md:gap-12">
-            
-            {/* Coluna da Esquerda: A Copy (Texto) */}
-            <div className="md:w-1/2 text-center md:text-left">
-              <span className="text-[#d89900] font-bold tracking-wider uppercase text-sm mb-3 block">
-                O Fim da Confusão
+      {/* =============================================== */}
+      {/* FUNDO INSTITUCIONAL                             */}
+      {/* =============================================== */}
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10
+          bg-[radial-gradient(ellipse_at_top_left,#201C15_0%,#111111_35%,#090909_75%)]"
+      />
+
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-40
+          -left-40 -z-10 h-125 w-125 rounded-full
+          bg-[#B18C3E]/5 blur-[150px]"
+      />
+
+      {/* Linha dourada superior */}
+
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 h-px
+          bg-linear-to-r from-transparent
+          via-[#B18C3E]/40 to-transparent"
+      />
+
+      <div className="mx-auto max-w-7xl px-5 py-14
+        sm:px-8 md:py-20"
+      >
+
+        {/* ============================================= */}
+        {/* 01. CONHECIMENTO E PERCEPÇÃO DE VALOR          */}
+        {/* ============================================= */}
+
+        <div className="grid grid-cols-1 items-center
+          gap-8 lg:grid-cols-2 lg:gap-16"
+        >
+
+          {/* Coluna de texto */}
+
+          <div className="text-center lg:text-left">
+
+            <div className="mb-4 inline-flex items-center gap-3">
+
+              <span className="h-px w-8 bg-[#B18C3E]" />
+
+              <span className="text-[10px] font-semibold
+                uppercase tracking-[0.22em]
+                text-[#E7C66A] sm:text-xs"
+              >
+                Conhecimento que transforma
               </span>
-              <h2 className="text-2xl md:text-3xl font-bold text-gray-100 mb-4 leading-relaxed">
-                Você já tentou aprender sobre recuperação de metais e se perdeu em tutoriais incompletos?
-              </h2>
-              <h3 className="text-lg md:text-xl text-gray-400 font-medium leading-relaxed">
-                Sente que existe um mercado promissor, mas falta o <strong className="text-[#d89900]">conhecimento técnico correto</strong> para começar com segurança e sem desperdiçar material?
-              </h3>
+
+              <span className="h-px w-8 bg-[#B18C3E] lg:hidden" />
+
             </div>
 
-            {/* Coluna da Direita: A Imagem com Vinheta */}
-            <div className="md:w-1/2 w-full max-w-md mx-auto relative group">
-              
-              {/* Efeito de brilho (Glow) atrás da imagem */}
-              <div className="absolute inset-0 bg-[#d89900]/10 blur-2xl rounded-2xl group-hover:bg-[#d89900]/20 transition-colors duration-500"></div>
-              
-              {/* Container da Imagem + Camada de Vinheta */}
-              <div className="relative z-10 rounded-2xl shadow-2xl overflow-hidden">
-                
-                <Image 
-                  src="/promess.webp"
-                  alt="Dificuldade no aprendizado de refino" 
-                  width={600} 
-                  height={400} 
-                  className="w-full h-auto object-cover block"
-                  style={{ width: '100%', height: 'auto' }}
-                  sizes="(max-width: 768px) 100vw, 600px"
+            <h2
+              id="promessa-title"
+              className="font-serif
+                text-[clamp(1.85rem,3vw,2.8rem)]
+                leading-[1.2] tracking-tight"
+            >
+              O valor está nos materiais.
+
+              <span className="mt-1 block bg-linear-to-r
+                from-[#B18C3E] via-[#F4DEA0]
+                to-[#D4AF37] bg-clip-text text-transparent"
+              >
+                A oportunidade, no conhecimento.
+              </span>
+
+            </h2>
+
+            <div className="mx-auto my-5 h-px w-16
+              bg-[#B18C3E] lg:mx-0"
+            />
+
+            <p className="text-base leading-relaxed
+              text-[#C5C5C5] md:text-lg"
+            >
+              Aprender por meio de informações fragmentadas
+              pode gerar dúvidas, desperdícios e decisões
+              equivocadas.
+            </p>
+
+            <p className="mt-4 text-base leading-relaxed
+              text-[#C5C5C5]"
+            >
+              A Mentoria Garimpo Urbano foi desenvolvida
+              para organizar esse conhecimento, conectando{' '}
+
+              <strong className="font-semibold text-[#E7C66A]">
+                ciência, técnica e visão empreendedora
+              </strong>
+
+              {' '}em uma jornada estruturada de aprendizagem.
+            </p>
+
+            <p className="mt-4 text-sm leading-relaxed
+              text-[#AFAFAF]"
+            >
+              Mais do que reproduzir técnicas, o objetivo
+              é compreender os materiais, os fundamentos
+              dos processos e as possibilidades de atuação
+              nesse mercado.
+            </p>
+
+          </div>
+
+          {/* Coluna da imagem */}
+
+          <div className="relative mx-auto w-full max-w-[500px]">
+
+            {/* Iluminação discreta */}
+
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-3
+                -z-10 rounded-3xl bg-[#B18C3E]/10 blur-3xl"
+            />
+
+            {/* Moldura institucional */}
+
+            <div className="overflow-hidden rounded-2xl
+              border border-[#B18C3E]/35 bg-[#171717]
+              p-2 shadow-2xl shadow-black/50"
+            >
+
+              <div className="relative aspect-3/2
+                overflow-hidden rounded-xl bg-[#090909]"
+              >
+
+                <Image
+                  src="/promess2.webp"
+                  alt="Representação do aprendizado sobre recuperação de metais preciosos"
+                  fill
+                  sizes="(max-width: 640px) 100vw, 500px"
+                  className="object-cover"
                 />
 
-                {/* A Vinheta Escura (Usando style para controle total) */}
-                <div 
-                  className="absolute inset-0 pointer-events-none"
-                  style={{
-                    background: 'radial-gradient(ellipse at center, transparent 10%, rgba(9,9,11,0.95) 75%)'
-                  }}
-                ></div>
-                
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0
+                    bg-linear-to-t from-black/30
+                    via-transparent to-transparent"
+                />
+
+                {/* Cantoneiras douradas */}
+
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute
+                    left-3 top-3 h-7 w-7 border-l-2
+                    border-t-2 border-[#E7C66A]"
+                />
+
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute
+                    bottom-3 right-3 h-7 w-7 border-b-2
+                    border-r-2 border-[#E7C66A]"
+                />
+
               </div>
+
+              <div className="flex items-center gap-3 px-4 py-4">
+
+                <div className="h-8 w-0.5 shrink-0
+                  bg-linear-to-b from-[#F4DEA0] to-[#B18C3E]"
+                />
+
+                <div>
+
+                  <p className="font-serif text-lg
+                    text-[#E7C66A] sm:text-xl"
+                  >
+                    Ciência aplicada ao Garimpo Urbano
+                  </p>
+
+                  <p className="mt-1 text-xs text-[#AFAFAF]">
+                    Conhecimento, compreensão e autonomia
+                  </p>
+
+                </div>
+
+              </div>
+
             </div>
 
           </div>
+
         </div>
 
-        {/* ========================================================= */}
-        {/* 2. A OPORTUNIDADE (Grid de 2 colunas com Tags de Metal) */}
-        {/* ========================================================= */}
-        <div className="mb-24">
-          <div className="text-center mb-12">
-            <h3 className="text-2xl md:text-3xl font-extrabold mb-4">
-              A matéria-prima já está ao seu redor.
-            </h3>
-            <p className="text-gray-400 text-lg">Você só precisa do método certo para extrair o valor oculto de:</p>
-          </div>
+        {/* ============================================= */}
+        {/* DIVISOR ENTRE OS BLOCOS                       */}
+        {/* ============================================= */}
 
-          {/* MUDANÇA AQUI: md:grid-cols-2 para forçar 2 colunas no desktop */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
-            {materials.map((item, index) => (
-              <div 
-                key={index} 
-                className={`relative bg-zinc-900/40 border border-zinc-800 p-8 rounded-2xl transition-all duration-500 group hover:-translate-y-2 ${item.glow}`}
+        <div
+          aria-hidden="true"
+          className="my-12 h-px bg-linear-to-r
+            from-transparent via-[#B18C3E]/30
+            to-transparent md:my-16"
+        />
+
+        {/* ============================================= */}
+        {/* 02. FONTES DE METAIS PRECIOSOS                */}
+        {/* ============================================= */}
+
+        <div>
+
+          <div className="mx-auto mb-9 max-w-3xl text-center">
+
+            <div className="mb-3 inline-flex items-center gap-3">
+
+              <span className="h-px w-8 bg-[#B18C3E]" />
+
+              <span className="text-[10px] font-semibold
+                uppercase tracking-[0.22em]
+                text-[#E7C66A] sm:text-xs"
               >
-                {/* Tag Visual do Metal */}
-                <div className={`absolute -top-3 right-6 px-4 py-1 rounded-full text-xs font-bold border flex items-center gap-1.5 backdrop-blur-md ${item.metalColor}`}>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {item.metal}
-                </div>
+                Fontes de metais preciosos
+              </span>
 
-                <div className="bg-black/60 w-14 h-14 rounded-xl flex items-center justify-center mb-6 border border-zinc-700 group-hover:scale-110 transition-transform duration-500">
-                  {item.icon}
-                </div>
-                <h4 className="text-xl font-bold text-gray-100 mb-3">{item.title}</h4>
-                <p className="text-gray-400 text-base leading-relaxed">{item.description}</p>
-              </div>
-            ))}
+              <span className="h-px w-8 bg-[#B18C3E]" />
+
+            </div>
+
+            <h2 className="font-serif text-3xl
+              leading-tight tracking-tight sm:text-4xl"
+            >
+              Um universo de{' '}
+
+              <span className="text-[#E7C66A]">
+                possibilidades.
+              </span>
+
+            </h2>
+
+            <p className="mt-4 text-sm leading-relaxed
+              text-[#C5C5C5] md:text-base"
+            >
+              Conheça os diferentes materiais estudados
+              na formação e os metais de interesse
+              presentes em determinadas composições.
+            </p>
+
           </div>
+
+          {/* Grid responsivo de materiais */}
+
+          <div className="grid grid-cols-1 gap-4
+            sm:grid-cols-2 lg:grid-cols-3"
+          >
+
+            {materials.map((item) => {
+              const Icon = item.icon;
+              const isGold = item.tone === 'gold';
+
+              return (
+                <article
+                  key={item.title}
+                  className="group relative flex h-full flex-col
+                    overflow-hidden rounded-xl border
+                    border-[#B18C3E]/20 bg-linear-to-br
+                    from-[#202020] to-[#111111]
+                    p-5 transition-colors duration-300
+                    hover:border-[#B18C3E]/60 md:p-6"
+                >
+
+                  {/* Detalhe metálico superior */}
+
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-x-6 top-0 h-px
+                      bg-linear-to-r from-transparent
+                      via-[#B18C3E]/45 to-transparent"
+                  />
+
+                  {/* Ícone */}
+
+                  <div className="mb-5 flex h-12 w-12
+                    items-center justify-center rounded-lg
+                    border border-[#B18C3E]/25
+                    bg-[#B18C3E]/8"
+                  >
+
+                    <Icon
+                      className={`h-6 w-6 ${
+                        isGold
+                          ? 'text-[#E7C66A]'
+                          : 'text-[#C0C0C0]'
+                      }`}
+                      aria-hidden="true"
+                    />
+
+                  </div>
+
+                  {/* Título */}
+
+                  <h3 className="font-serif text-xl
+                    leading-tight text-[#F2F2F2]"
+                  >
+                    {item.title}
+                  </h3>
+
+                  {/* Identificação dos metais */}
+
+                  <div className="mt-3">
+
+                    <span className={`inline-flex rounded-md
+                      border px-2.5 py-1
+                      text-xs font-medium ${
+                        isGold
+                          ? 'border-[#B18C3E]/25 bg-[#B18C3E]/10 text-[#E7C66A]'
+                          : 'border-[#C0C0C0]/20 bg-white/5 text-[#C0C0C0]'
+                      }`}
+                    >
+                      {item.metal}
+                    </span>
+
+                  </div>
+
+                  {/* Descrição */}
+
+                  <p className="mt-4 text-sm leading-relaxed
+                    text-[#C5C5C5]"
+                  >
+                    {item.description}
+                  </p>
+
+                </article>
+              );
+            })}
+
+          </div>
+
+          {/* Nota técnica */}
+
+          <div className="mt-5 flex items-start gap-3
+            rounded-lg border border-[#B18C3E]/15
+            bg-[#171717]/60 px-4 py-4"
+          >
+
+            <ShieldCheck
+              className="mt-0.5 h-5 w-5 shrink-0
+                text-[#B18C3E]"
+              aria-hidden="true"
+            />
+
+            <p className="text-xs leading-relaxed
+              text-[#AFAFAF] sm:text-sm"
+            >
+              A presença, concentração, viabilidade econômica
+              e recuperação dos metais dependem da composição
+              dos materiais e das condições técnicas de
+              processamento. A coleta e a comercialização
+              são atividades distintas do processamento químico.
+            </p>
+
+          </div>
+
         </div>
 
-        {/* ========================================================= */}
-        {/* 3. SEÇÃO DE BENEFÍCIOS (Orientados a Resultado) */}
-        {/* ========================================================= */}
-        <div className="bg-zinc-900/30 border border-zinc-800 rounded-3xl p-8 md:p-12">
-          <div className="text-center mb-12">
-            <h3 className="text-2xl md:text-3xl font-extrabold">
-              Como a Mentoria resolve esse problema:
-            </h3>
+        {/* ============================================= */}
+        {/* 03. DIFERENCIAIS DA FORMAÇÃO                   */}
+        {/* ============================================= */}
+
+        <div className="relative mt-12 overflow-hidden
+          rounded-2xl border border-[#B18C3E]/30
+          bg-linear-to-br from-[#202020]
+          via-[#171717] to-[#111111]
+          p-6 md:mt-16 md:p-10"
+        >
+
+          {/* Iluminação do painel */}
+
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute
+              -right-20 -top-20 h-72 w-72 rounded-full
+              bg-[#B18C3E]/5 blur-[100px]"
+          />
+
+          {/* Cabeçalho */}
+
+          <div className="relative mb-8 text-center">
+
+            <p className="mb-3 text-[10px] font-semibold
+              uppercase tracking-[0.22em]
+              text-[#E7C66A] sm:text-xs"
+            >
+              Nossa proposta educacional
+            </p>
+
+            <h2 className="font-serif text-3xl
+              leading-tight tracking-tight sm:text-4xl"
+            >
+              O diferencial da{' '}
+
+              <span className="text-[#E7C66A]">
+                nossa formação.
+              </span>
+
+            </h2>
+
+            <div className="mx-auto mt-4 h-px w-20
+              bg-linear-to-r from-transparent
+              via-[#B18C3E] to-transparent"
+            />
+
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {benefits.map((benefit, index) => (
-              <div key={index} className="flex items-start gap-5">
-                <div className="bg-black/50 p-4 rounded-xl border border-zinc-800 shrink-0">
-                  {benefit.icon}
-                </div>
-                <div>
-                  <h4 className="text-xl font-bold text-gray-100 mb-2">{benefit.title}</h4>
-                  <p className="text-gray-400 leading-relaxed">{benefit.description}</p>
-                </div>
-              </div>
-            ))}
+          {/* Grid de benefícios */}
+
+          <div className="relative grid grid-cols-1
+            gap-4 sm:grid-cols-2"
+          >
+
+            {benefits.map((benefit) => {
+              const Icon = benefit.icon;
+
+              return (
+                <article
+                  key={benefit.title}
+                  className="flex items-start gap-4
+                    rounded-xl border border-[#B18C3E]/15
+                    bg-[#090909]/40 p-5
+                    transition-colors duration-300
+                    hover:border-[#B18C3E]/40"
+                >
+
+                  {/* Ícone */}
+
+                  <div className="flex h-11 w-11 shrink-0
+                    items-center justify-center rounded-lg
+                    border border-[#B18C3E]/20
+                    bg-[#B18C3E]/10"
+                  >
+
+                    <Icon
+                      className="h-5 w-5 text-[#E7C66A]"
+                      aria-hidden="true"
+                    />
+
+                  </div>
+
+                  {/* Conteúdo */}
+
+                  <div>
+
+                    <h3 className="font-serif text-lg
+                      leading-tight text-[#E7C66A] sm:text-xl"
+                    >
+                      {benefit.title}
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-relaxed
+                      text-[#C5C5C5]"
+                    >
+                      {benefit.description}
+                    </p>
+
+                  </div>
+
+                </article>
+              );
+            })}
+
           </div>
+
         </div>
 
       </div>
+
+      {/* Linha dourada inferior */}
+
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 bottom-0 h-px
+          bg-linear-to-r from-transparent
+          via-[#B18C3E]/40 to-transparent"
+      />
+
     </section>
   );
 };
