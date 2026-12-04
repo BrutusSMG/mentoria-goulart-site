@@ -1,664 +1,570 @@
 // src/app/(funil)/ebook/page.jsx
 "use client";
 
-import { useState, useEffect } from 'react';
-import { getUtms } from '@/utils/utm';
-import { trackLead } from '@/utils/tracking';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, Loader2, ChevronUp, BookOpen, Lightbulb, Users, Award, Shield, Zap, Sparkles, TrendingUp, Lock, MapPin, DollarSign, Wrench, Globe, Target, Rocket, Briefcase, Search } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronDown,
+  CircuitBoard,
+  FlaskConical,
+  GraduationCap,
+  Loader2,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Search,
+  ShieldCheck,
+} from 'lucide-react';
+import { emailValido, normalizarEmail } from '@/lib/validacoes';
+import { captureUtms, getUtms } from '@/utils/utm';
+import { trackLead } from '@/utils/tracking';
 
-export default function EbookLandingPage() {
+// ======================================================
+// CONFIGURACAO DO FUNIL
+// ======================================================
+
+const LEAD_ORIGIN = 'Subdominio - Anuncio Ebook';
+const EBOOK_HOST = 'ebook.mentoriagarimpourbano.com.br';
+const PRIVACY_PATH = '/politica-de-privacidade';
+const OFFICIAL_PRIVACY_URL = `https://www.mentoriagarimpourbano.com.br${PRIVACY_PATH}`;
+const IS_DEVELOPMENT = process.env.NODE_ENV === 'development';
+
+// O contrato atual de /api/leads aceita nome + e-mail.
+// A prévia de canais não integra entregas nem persiste consentimentos.
+// Não habilitar esses canais sem homologar API, identidade e preferências.
+
+const DELIVERY_CHANNELS = [
+  { id: 'whatsapp', label: 'WhatsApp', icon: MessageCircle },
+  { id: 'email', label: 'E-mail', icon: Mail },
+  { id: 'both', label: 'WhatsApp e e-mail', icon: MessageCircle },
+];
+
+const LEARNING_ITEMS = [
+  { icon: MapPin, title: 'Onde encontrar materiais de interesse', description: 'Reconheça possíveis fontes de resíduos eletrônicos.' },
+  { icon: Search, title: 'Como identificar componentes', description: 'Entenda por que alguns componentes podem ter interesse econômico.' },
+  { icon: CircuitBoard, title: 'Como funciona o Garimpo Urbano', description: 'Conheça o conceito de recuperação de valor a partir de materiais descartados.' },
+  { icon: BookOpen, title: 'Fundamentos do mercado', description: 'Entenda o papel da triagem, da avaliação e da recuperação de metais preciosos.' },
+  { icon: ShieldCheck, title: 'Conhecimento, segurança e planejamento', description: 'Compreenda a importância da formação técnica e das práticas responsáveis.' },
+];
+
+const FAQ_ITEMS = [
+  { question: 'O e-book é realmente gratuito?', answer: 'Sim. O material é gratuito e não exige pagamento nem dados de cartão para solicitar o acesso.' },
+  { question: 'Preciso ter experiência?', answer: 'Não. O e-book é uma introdução ao Garimpo Urbano, destinado também a quem está começando a conhecer o assunto.' },
+  { question: 'Como vou receber o e-book?', answer: 'Nesta etapa, o link de acesso é enviado ao e-mail informado no cadastro. Confira a caixa de entrada e, se necessário, as pastas de spam e promoções.' },
+  { question: 'O material ensina todo o processo de recuperação?', answer: 'O e-book apresenta fundamentos e possibilidades de atuação. Ele não substitui formação técnica, avaliação de riscos, instalações adequadas ou orientação profissional para executar processos de recuperação e refino.' },
+];
+
+const containerStyles = 'mx-auto w-full max-w-7xl px-5 sm:px-8';
+const fieldStyles = `w-full min-h-12 rounded-lg border border-[#B18C3E]/30
+  bg-[#090909] px-3.5 py-2.5 text-base text-[#F2F2F2]
+  placeholder:text-[#858585] outline-none transition-colors
+  focus:border-[#E7C66A] focus:ring-2 focus:ring-[#E7C66A]/35
+  disabled:opacity-60`;
+const ctaStyles = `inline-flex min-h-12 items-center justify-center gap-2
+  rounded-lg bg-linear-to-r from-[#B18C3E] via-[#E7C66A] to-[#D4AF37]
+  px-4 py-3 text-center text-sm font-bold text-[#090909]
+  shadow-lg shadow-[#B18C3E]/10 transition-shadow hover:shadow-[#B18C3E]/25
+  focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#E7C66A]
+  disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none`;
+
+function isEbookSubdomain(hostname) {
+  return (
+    hostname === EBOOK_HOST ||
+    hostname.startsWith('ebook.localhost') ||
+    hostname.startsWith('ebook.127.0.0.1')
+  );
+}
+
+// A política está no domínio principal, não sob /ebook.
+// No localhost, permite testar a rota jurídica já existente no trabalho local.
+function getPrivacyHref() {
+  const { hostname, href } = window.location;
+
+  if (hostname === EBOOK_HOST) return OFFICIAL_PRIVACY_URL;
+
+  if (isEbookSubdomain(hostname)) {
+    const url = new URL(href);
+    url.hostname = hostname.slice('ebook.'.length);
+    url.pathname = PRIVACY_PATH;
+    url.search = '';
+    url.hash = '';
+    return url.href;
+  }
+
+  return PRIVACY_PATH;
+}
+
+function getServerPrivacyHref() {
+  return OFFICIAL_PRIVACY_URL;
+}
+
+// O hostname não muda durante a vida útil desta página.
+function subscribeToHostname() {
+  return () => {};
+}
+
+function PrivacyLink({ href }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-[#E7C66A] underline underline-offset-4
+        hover:text-[#F4DEA0] focus-visible:outline-2 focus-visible:outline-[#E7C66A]"
+    >
+      Política de Privacidade
+    </a>
+  );
+}
+
+function SectionHeading({ eyebrow, title, id, description }) {
+  return (
+    <div className="mx-auto mb-7 max-w-3xl text-center md:mb-10">
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E7C66A] sm:text-xs">
+        {eyebrow}
+      </p>
+      <h2 id={id} className="font-serif text-[clamp(1.8rem,4vw,2.9rem)] leading-[1.15] tracking-tight text-[#F2F2F2]">
+        {title}
+      </h2>
+      {description && (
+        <p className="mt-3 text-sm leading-relaxed text-[#C5C5C5] md:text-base">
+          {description}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function SignupLink({ className = '' }) {
+  return (
+    <a href="#cadastro" className={`${ctaStyles} ${className}`}>
+      QUERO RECEBER MEU E-BOOK GRATUITO
+      <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0" />
+    </a>
+  );
+}
+
+// ======================================================
+// FORMULARIO OPERACIONAL: CONTRATO LEGADO POR E-MAIL
+// ======================================================
+
+function EbookLeadForm({ privacyHref }) {
+  const router = useRouter();
+  const requestInProgress = useRef(false);
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [honeypot, setHoneypot] = useState('');
   const [status, setStatus] = useState('idle');
-  const [expandedFaq, setExpandedFaq] = useState(null);
-  const [scrollY, setScrollY] = useState(0);
-  const router = useRouter();
+  const [errorMessage, setErrorMessage] = useState('');
+  const busy = status === 'loading' || status === 'success';
 
-  useEffect(() => {
-    const handleScroll = () => setScrollY(window.scrollY);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  async function handleSubscribe(event) {
+    event.preventDefault();
 
-  const handleSubscribe = async (e) => {
-    e.preventDefault();
-    
-    if (honeypot) return;
+    if (honeypot || requestInProgress.current) return;
 
+    const normalizedEmail = normalizarEmail(email);
+    const normalizedName = nome.trim();
+
+    if (!normalizedName || !emailValido(normalizedEmail)) {
+      setErrorMessage('Informe seu primeiro nome e um e-mail válido.');
+      setStatus('error');
+      return;
+    }
+
+    requestInProgress.current = true;
+    setErrorMessage('');
     setStatus('loading');
-    
+
     try {
+      captureUtms();
+
       const response = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          nome,
-          email,
+          nome: normalizedName,
+          email: normalizedEmail,
           telefone_secundario: honeypot,
-          origem: 'Subdominio - Anuncio Ebook', 
+          origem: LEAD_ORIGIN,
           utms: getUtms(),
         }),
       });
 
       const data = await response.json();
 
-      if (response.ok && (data.sucesso || data.success)) {
-        trackLead('Subdominio - Anuncio Ebook');
-        const hostname = window.location.hostname;
-
-        const isEbookSubdomain =
-          hostname === 'ebook.mentoriagarimpourbano.com.br' ||
-          hostname.startsWith('ebook.localhost') ||
-          hostname.startsWith('ebook.127.0.0.1');
-
-        router.push(isEbookSubdomain ? '/obrigado' : '/ebook/obrigado');
-      } else {
-        setStatus('error');
+      if (!response.ok || !(data.sucesso || data.success)) {
+        throw new Error('Cadastro não confirmado');
       }
-    } catch (error) {
+    } catch {
+      requestInProgress.current = false;
+      setErrorMessage('Não foi possível concluir seu cadastro. Confira seus dados e tente novamente.');
       setStatus('error');
+      return;
     }
-  };
 
-  const faqItems = [
-    {
-      pergunta: 'O ebook é realmente gratuito?',
-      resposta: 'Sim, 100% gratuito. Sem compromisso, sem cobranças ocultas. Você receberá o material completo no seu e-mail em segundos.'
-    },
-    {
-      pergunta: 'Preciso ter experiência?',
-      resposta: 'Não. O ebook foi desenvolvido especialmente para iniciantes. Você vai aprender desde o zero, com linguagem clara e prática.'
-    },
-    {
-      pergunta: 'Preciso investir em equipamentos?',
-      resposta: 'Não. O ebook mostra que o primeiro investimento é conhecimento. Você aprenderá como começar com o mínimo de recursos e como escalar.'
-    },
-    {
-      pergunta: 'Vou aprender todo o processo?',
-      resposta: 'O ebook apresenta os fundamentos do Garimpo Urbano e ajuda você a compreender como esse mercado funciona. Nos dias seguintes ao download, você receberá conteúdos complementares exclusivos que aprofundam alguns temas e mostram os próximos passos.'
-    },
-    {
-      pergunta: 'Quanto tempo leva para ler?',
-      resposta: 'O ebook é estruturado para ser lido em cerca de 30-45 minutos. Mas você pode ler no seu próprio ritmo, quantas vezes quiser.'
-    }
-  ];
+    // A conversão só é registrada após confirmação da API.
+    setStatus('success');
+    trackLead(LEAD_ORIGIN);
 
-  const learningItems = [
-    { icon: BookOpen, title: 'Por que o lixo eletrônico cresce todos os anos', color: 'from-blue-500/20 to-transparent' },
-    { icon: Award, title: 'Onde estão os componentes mais valiosos', color: 'from-yellow-500/20 to-transparent' },
-    { icon: Zap, title: 'Como funciona o Garimpo Urbano', color: 'from-orange-500/20 to-transparent' },
-    { icon: Shield, title: 'Como iniciar mesmo sem grandes investimentos', color: 'from-green-500/20 to-transparent' },
-    { icon: Lightbulb, title: 'Por que conhecimento vale mais que equipamentos', color: 'from-purple-500/20 to-transparent' },
-    { icon: Users, title: 'As melhores fontes de sucata na sua região', color: 'from-pink-500/20 to-transparent' }
-  ];
+    const destination = isEbookSubdomain(window.location.hostname)
+      ? '/obrigado'
+      : '/ebook/obrigado';
 
-  const socialProof = [
-    { number: '10K+', label: 'Pessoas já baixaram' },
-    { number: '4.9★', label: 'Avaliação média' },
-    { number: '98%', label: 'Taxa de satisfação' }
-  ];
+    router.push(destination);
+  }
 
   return (
-    <main className="min-h-screen bg-black text-white selection:bg-[#d89900] selection:text-black font-sans overflow-x-hidden">
-      {/* Animated background elements */}
-      <div className="fixed inset-0 -z-50">
-        <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#d89900]/5 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#d89900]/5 rounded-full blur-3xl"></div>
+    <form onSubmit={handleSubscribe} className="space-y-3.5" aria-busy={busy}>
+      <div>
+        <label htmlFor="ebook-nome" className="mb-1.5 block text-sm font-medium text-[#F2F2F2]">
+          Seu primeiro nome
+        </label>
+        <input
+          id="ebook-nome"
+          name="nome"
+          type="text"
+          autoComplete="given-name"
+          required
+          value={nome}
+          onChange={(event) => setNome(event.target.value)}
+          disabled={busy}
+          placeholder="Ex.: João"
+          className={fieldStyles}
+        />
       </div>
 
-      {/* HEADER SIMPLES COM ANIMAÇÃO */}
-      <header className="w-full py-6 border-b border-zinc-900/50 flex justify-center sticky top-0 backdrop-blur-md bg-black/50 z-40 animate-fade-in">
-        <Image 
-          src="/logo_fundoTransparentered.png" 
-          alt="Garimpo Urbano" 
-          width={150} 
-          height={50}
-          className="w-auto h-auto"
-          priority
+      <div>
+        <label htmlFor="ebook-email" className="mb-1.5 block text-sm font-medium text-[#F2F2F2]">
+          Seu e-mail
+        </label>
+        <input
+          id="ebook-email"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          disabled={busy}
+          placeholder="voce@email.com"
+          className={fieldStyles}
         />
-      </header>
+      </div>
 
-      {/* HERO SECTION - PRIMEIRA DOBRA COMPLETA */}
-      <section 
-        className="relative w-full min-h-[calc(100vh-80px)] flex flex-col overflow-hidden"
-        id="hero"
-      >
-        {/* FUNDO COM EFEITO PARALLAX - Cobre toda a seção */}
-        <div className="absolute inset-0 opacity-10">
-          <Image 
-            src="/image.jpg"
-            alt="Fundo"
-            fill
-            className="object-cover"
-            quality={40}
+      <input
+        type="text"
+        name="telefone_secundario"
+        tabIndex={-1}
+        autoComplete="off"
+        className="hidden"
+        aria-hidden="true"
+        value={honeypot}
+        onChange={(event) => setHoneypot(event.target.value)}
+      />
+
+      {status === 'error' && (
+        <p role="alert" className="rounded-lg border border-red-400/30 bg-red-950/30 p-3 text-sm leading-relaxed text-red-200">
+          {errorMessage}
+        </p>
+      )}
+
+      <button type="submit" disabled={busy} className={`${ctaStyles} w-full`}>
+        {busy ? (
+          <>
+            {status === 'loading' && <Loader2 aria-hidden="true" className="h-5 w-5 shrink-0 animate-spin motion-reduce:animate-none" />}
+            <span>{status === 'loading' ? 'ENVIANDO SOLICITAÇÃO...' : 'CADASTRO CONFIRMADO'}</span>
+          </>
+        ) : (
+          <>
+            <span>QUERO RECEBER MEU E-BOOK GRATUITO</span>
+            <ArrowRight aria-hidden="true" className="h-5 w-5 shrink-0" />
+          </>
+        )}
+      </button>
+
+      <p className="text-xs leading-relaxed text-[#AFAFAF]">
+        Ao solicitar o e-book, você informa seus dados para o envio do material. Consulte a nossa{' '}
+        <PrivacyLink href={privacyHref} />.
+      </p>
+
+      {status === 'success' && (
+        <p role="status" className="text-sm text-[#E7C66A]">
+          Cadastro confirmado. Redirecionando...
+        </p>
+      )}
+    </form>
+  );
+}
+
+// ======================================================
+// PROTOTIPO LOCAL: SEM POST, SEM TRACKING, SEM PERSISTENCIA
+// ======================================================
+
+function DeliveryPrototype({ privacyHref }) {
+  const [channel, setChannel] = useState('whatsapp');
+  const [marketingEmail, setMarketingEmail] = useState(false);
+  const [marketingWhatsapp, setMarketingWhatsapp] = useState(false);
+  const needsEmail = channel === 'email' || channel === 'both';
+  const needsWhatsapp = channel === 'whatsapp' || channel === 'both';
+
+  function changeChannel(nextChannel) {
+    setChannel(nextChannel);
+    if (nextChannel === 'whatsapp') setMarketingEmail(false);
+    if (nextChannel === 'email') setMarketingWhatsapp(false);
+  }
+
+  // Intencionalmente sem elemento form e sem mecanismo de envio.
+  return (
+    <div className="space-y-4">
+      <p className="rounded-lg border border-[#B18C3E]/40 bg-[#B18C3E]/10 p-3 text-xs leading-relaxed text-[#E7C66A]">
+        Prévia local de interface. A entrega por WhatsApp e o registro de preferências ainda não estão integrados. Nenhum dado será enviado ou armazenado por esta prévia.
+      </p>
+
+      <fieldset className="space-y-2">
+        <legend className="mb-2 text-sm font-medium text-[#F2F2F2]">Como você deseja receber o e-book?</legend>
+        {DELIVERY_CHANNELS.map(({ id, label, icon: Icon }) => (
+          <label key={id} className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm ${channel === id ? 'border-[#E7C66A] bg-[#B18C3E]/10 text-[#F2F2F2]' : 'border-[#B18C3E]/25 bg-[#090909] text-[#C5C5C5]'}`}>
+            <input type="radio" name="preview-channel" value={id} checked={channel === id} onChange={() => changeChannel(id)} className="h-4 w-4 shrink-0 accent-[#E7C66A]" />
+            <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-[#E7C66A]" />
+            <span>{label}{id === 'whatsapp' && <span className="ml-2 text-xs text-[#E7C66A]">Preferencial</span>}</span>
+          </label>
+        ))}
+      </fieldset>
+
+      <div>
+        <label htmlFor="preview-nome" className="mb-1.5 block text-sm font-medium">Seu primeiro nome</label>
+        <input id="preview-nome" type="text" required autoComplete="off" placeholder="Ex.: João" className={fieldStyles} />
+      </div>
+
+      {needsEmail && (
+        <div>
+          <label htmlFor="preview-email" className="mb-1.5 block text-sm font-medium">Seu e-mail</label>
+          <input id="preview-email" type="email" inputMode="email" required autoComplete="off" placeholder="voce@email.com" className={fieldStyles} />
+        </div>
+      )}
+
+      {needsWhatsapp && (
+        <div>
+          <label htmlFor="preview-whatsapp" className="mb-1.5 block text-sm font-medium">Seu WhatsApp com DDD</label>
+          <input id="preview-whatsapp" type="tel" inputMode="tel" required autoComplete="off" placeholder="(41) 99999-9999" className={fieldStyles} />
+        </div>
+      )}
+
+      <fieldset className="space-y-2 rounded-lg border border-[#B18C3E]/20 p-3">
+        <legend className="px-1 text-xs font-medium text-[#E7C66A]">Preferências de comunicação (opcionais)</legend>
+        <p className="text-xs leading-relaxed text-[#C5C5C5]">Você poderá escolher se deseja receber conteúdos educativos, novidades e comunicações comerciais. Essa escolha não condiciona a entrega do e-book.</p>
+        {needsEmail && (
+          <label className="flex cursor-pointer items-start gap-2 py-1 text-sm text-[#C5C5C5]">
+            <input type="checkbox" checked={marketingEmail} onChange={(event) => setMarketingEmail(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#E7C66A]" />
+            Aceito receber comunicações por e-mail.
+          </label>
+        )}
+        {needsWhatsapp && (
+          <label className="flex cursor-pointer items-start gap-2 py-1 text-sm text-[#C5C5C5]">
+            <input type="checkbox" checked={marketingWhatsapp} onChange={(event) => setMarketingWhatsapp(event.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#E7C66A]" />
+            Aceito receber comunicações por WhatsApp.
+          </label>
+        )}
+      </fieldset>
+
+      <button type="button" disabled className={`${ctaStyles} w-full`}>PRÉVIA LOCAL: ENVIO DESATIVADO</button>
+      <p className="text-xs leading-relaxed text-[#AFAFAF]">Consulte a <PrivacyLink href={privacyHref} />.</p>
+    </div>
+  );
+}
+
+// ======================================================
+// LANDING PAGE
+// ======================================================
+
+export default function EbookLandingPage() {
+  const [previewChannels, setPreviewChannels] = useState(false);
+  const privacyHref = useSyncExternalStore(subscribeToHostname, getPrivacyHref, getServerPrivacyHref);
+  const showPrototype = IS_DEVELOPMENT && previewChannels;
+
+  return (
+    <div className="min-h-screen bg-[#090909] font-sans text-[#F2F2F2] selection:bg-[#E7C66A] selection:text-[#090909]">
+      {/* Layout raiz já fornece o elemento main. */}
+      <header className="border-b border-[#B18C3E]/20 bg-[#090909]">
+        <div className={`${containerStyles} flex items-center justify-center py-2.5 sm:py-3`}>
+          <Image
+            src="/logo_fundoTransparentered.png"
+            alt="Garimpo Urbano"
+            width={150}
+            height={50}
+            loading="eager"
+            className="h-auto max-h-12 w-auto max-w-[110px] object-contain sm:max-h-14 sm:max-w-[140px]"
           />
         </div>
-        
+      </header>
 
-        {/* PARTE 1: HEADLINE CENTRALIZADO NO TOPO */}
-        <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 md:py-8 text-center">
-          <div className="flex items-center gap-2 mb-4 md:mb-6 animate-slide-up">
-            <Sparkles className="w-5 h-5 text-[#d89900]" />
-            <span className="text-[#d89900] font-bold tracking-wider uppercase text-xs md:text-sm border border-[#d89900] px-4 py-2 rounded-full hover:bg-[#d89900]/10 transition-colors">
-              E-book Exclusivo Gratuito
-            </span>
-          </div>
+      {/* 01. HERO E CAPTACAO */}
+      <section id="hero" aria-labelledby="ebook-title" className="relative isolate border-b border-[#B18C3E]/20 bg-[radial-gradient(ellipse_at_top_left,#292318_0%,#171717_35%,#090909_75%)]">
+        <div className={`${containerStyles} grid items-center gap-6 py-6 sm:gap-8 sm:py-10 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12 lg:py-16`}>
+          <div className="min-w-0">
+            <p className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.17em] text-[#E7C66A] sm:mb-4 sm:text-xs">
+              <span aria-hidden="true" className="h-px w-6 shrink-0 bg-[#B18C3E]" />
+              E-book gratuito · Garimpo Urbano
+            </p>
+            <h1 id="ebook-title" className="font-serif text-[clamp(2rem,5.6vw,3.9rem)] leading-[1.08] tracking-tight">
+              Descubra o valor escondido no{' '}
+              <span className="text-[#E7C66A]">lixo eletrônico.</span>
+            </h1>
 
-          <h1 className="text-3xl md:text-4xl lg:text-6xl font-black leading-tight mb-6 md:mb-8 max-w-6xl animate-slide-up" style={{ animationDelay: '0.1s' }}>
-            Transforme a forma como você enxerga o lixo eletrônico
-          </h1>
-
-          <p className="text-lg md:text-xl text-gray-300 mb-8 md:mb-12 leading-relaxed max-w-6xl animate-slide-up" style={{ animationDelay: '0.2s' }}>
-            Descubra por que equipamentos descartados podem esconder materiais valiosos e conheça os primeiros passos do Garimpo Urbano com este eBook gratuito.
-          </p>
-        </div>
-
-        {/* PARTE 2: LAYOUT INFERIOR - MOCKUP ESQUERDA + FORMULÁRIO DIREITA */}
-        <div className="flex-1 flex items-stretch gap-8 md:gap-12 px-4 pb-8 md:pb-12 max-w-7xl mx-auto w-full">
-          
-          {/* Lado Esquerdo: Mockup 3D */}
-          <div className="hidden md:flex md:w-1/3 items-start justify-center animate-float">
-            <div className="relative w-full max-w-xs">
-              {/* Glow effect */}
-              <div className="absolute inset-0 bg-linear-to-s from-[#d89900]/20 to-transparent rounded-2xl blur-2xl"></div>
-              <Image 
+            <div className="mt-4 grid grid-cols-[88px_minmax(0,1fr)] items-center gap-3 sm:mt-6 sm:grid-cols-[150px_minmax(0,1fr)] sm:gap-5 lg:grid-cols-[200px_minmax(0,1fr)]">
+              <Image
                 src="/capa-ebook-3D.png"
-                alt="Mockup 3D do E-book"
+                alt="Capa 3D do e-book Como transformar lixo eletrônico em OURO"
                 width={300}
                 height={420}
-                className="rounded-2xl shadow-2xl shadow-[#d89900]/40 relative z-10 w-auto h-auto border border-[#d89900]/20"
-                priority
+                sizes="(max-width: 639px) 88px, (max-width: 1023px) 150px, 200px"
+                loading="eager"
+                fetchPriority="high"
+                className="h-auto w-full object-contain drop-shadow-xl"
               />
-            </div>
-          </div>
-
-          {/* Lado Direito: Formulário + Benefícios */}
-          <div className="w-full md:w-2/3 flex flex-col gap-6">
-            
-            {/* Formulário */}
-            <div className="bg-linear-to-b from-zinc-900 to-black p-6 md:p-8 rounded-2xl border border-zinc-800 shadow-2xl relative overflow-hidden animate-slide-up" style={{ animationDelay: '0.3s' }}>
-              <div className="absolute top-0 left-0 w-full h-1 bg-linear-to-r from-transparent via-[#d89900] to-transparent"></div>
-              
-              <h3 className="text-xl md:text-2xl font-bold text-white mb-2 text-center">
-                Receba seu E-book Agora
-              </h3>
-              <p className="text-gray-400 text-center text-sm mb-6">
-                Preencha os dados abaixo para receber o material completo no seu e-mail em segundos.
-              </p>
-
-              <form onSubmit={handleSubscribe} className="flex flex-col gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">Seu primeiro nome</label>
-                  <input
-                    type="text"
-                    required
-                    value={nome}
-                    onChange={(e) => setNome(e.target.value)}
-                    disabled={status === 'loading'}
-                    className="w-full px-4 py-3 rounded-lg bg-black border border-zinc-700 text-white focus:outline-none focus:border-[#d89900] focus:ring-2 focus:ring-[#d89900]/50 transition-all"
-                    placeholder="Ex: João"
-                  />
-                </div>
-                
-                <div>
-                  <label className="block text-sm font-medium text-gray-400 mb-2">Seu melhor e-mail</label>
-                  <input 
-                    type="email" 
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={status === 'loading'}
-                    className="w-full px-4 py-3 rounded-lg bg-black border border-zinc-700 text-white focus:outline-none focus:border-[#d89900] focus:ring-2 focus:ring-[#d89900]/50 transition-all"
-                    placeholder="joao@email.com"
-                  />
-                </div>
-
-                <input
-                  type="text"
-                  name="telefone_secundario"
-                  tabIndex="-1"
-                  autoComplete="off"
-                  className="hidden"
-                  aria-hidden="true"
-                  onChange={(e) => setHoneypot(e.target.value)}
-                />
-
-                {status === 'error' && (
-                  <p className="text-red-500 text-sm text-center bg-red-500/10 py-3 rounded-lg border border-red-500/20">
-                    Ocorreu um erro. Verifique seus dados e tente novamente.
-                  </p>
-                )}
-
-                <button 
-                  type="submit"
-                  disabled={status === 'loading'}
-                  className="w-full bg-linear-to-r from-[#d89900] to-[#F7FA83] text-black font-black text-lg py-4 rounded-lg hover:shadow-[0_0_40px_rgba(216,153,0,0.6)] transition-all disabled:opacity-70 mt-2 flex justify-center items-center shadow-[0_0_20px_rgba(216,153,0,0.4)] hover:scale-105 transform"
-                >
-                  {status === 'loading' ? (
-                    <Loader2 className="animate-spin h-6 w-6 text-black" />
-                  ) : (
-                    "QUERO RECEBER O E-BOOK"
-                  )}
-                </button>
-                
-                <p className="text-xs text-gray-500 text-center mt-2 flex items-center justify-center gap-1">
-                  <Lock className="w-3 h-3" />
-                  Suas informações estão 100% seguras.
+              <div className="min-w-0">
+                <p className="text-sm leading-relaxed text-[#C5C5C5] sm:text-base lg:text-lg">
+                  Conheça os fundamentos do Garimpo Urbano e descubra por que equipamentos descartados podem representar oportunidades de negócio.
                 </p>
-              </form>
-            </div>
-
-            {/* Benefícios em cards pequenos */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 animate-slide-up" style={{ animationDelay: '0.4s' }}>
-              <div className="flex items-start gap-3 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 hover:border-[#d89900]/50 transition-colors">
-                <MapPin className="w-5 h-5 text-[#d89900] shrink-0 mt-0.5" />
-                <div className="text-sm">
-                  <strong className="text-white block text-xs">Onde encontrar</strong>
-                  <span className="text-gray-400 text-xs">Fontes de sucata rica em metais</span>
-                </div>
-              </div>
-              <div className="flex items-start gap-3 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 hover:border-[#d89900]/50 transition-colors">
-                <DollarSign className="w-5 h-5 text-[#d89900] shrink-0 mt-0.5" />
-                <div className="text-sm">
-                  <strong className="text-white block text-xs">Sem investimento</strong>
-                  <span className="text-gray-400 text-xs">Como começar do zero</span>
-                </div>
-              </div>              
-              <div className="flex items-start gap-3 p-3 bg-zinc-900/50 rounded-lg border border-zinc-800 hover:border-[#d89900]/50 transition-colors">
-                	<Zap className="w-5 h-5 text-[#d89900] shrink-0 mt-0.5" />
-                <div className="text-sm">
-                  <strong className="text-white block text-xs">Acesso imediato</strong>
-                  <span className="text-gray-400 text-xs">Por email</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Social Proof */}
-            <div className="flex gap-4 md:gap-6 justify-center md:justify-center flex-wrap animate-slide-up" style={{ animationDelay: '0.5s' }}>
-              {socialProof.map((item, idx) => (
-                <div key={idx} className="text-center">
-                  <div className="text-xl md:text-2xl font-bold text-[#d89900]">{item.number}</div>
-                  <div className="text-xs text-gray-400 whitespace-nowrap">{item.label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* SEÇÃO 2: O PROBLEMA - VERSÃO CRIATIVA */}
-      <section className="bg-linear-to-b from-transparent via-zinc-950 to-black py-16 md:py-32 relative overflow-hidden">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="grid md:grid-cols-2 gap-16 items-center">
-            {/* Texto com animação */}
-            <div className="text-center md:text-left animate-slide-up">
-              <h2 className="text-4xl md:text-5xl font-black mb-8 text-white leading-tight">
-                Você já parou para pensar nisso?
-              </h2>
-              <p className="text-lg md:text-xl text-gray-300 mb-6 leading-relaxed">
-                Todos os dias, milhões de computadores, notebooks, celulares e placas eletrônicas chegam ao fim de sua vida útil.
-              </p>
-              <p className="text-lg md:text-xl text-gray-300 mb-8 leading-relaxed">
-                Para a maioria das pessoas, eles representam apenas <strong>lixo que ocupa espaço</strong>.
-              </p>
-              <div className="bg-linear-to-r from-[#d89900]/20 to-transparent p-6 rounded-xl border border-[#d89900]/30 mb-8">
-                <p className="text-2xl md:text-3xl font-black text-[#d89900]">
-                  Mas existe um mercado que enxerga algo completamente diferente...
-                </p>
-              </div>
-              <p className="text-xl text-gray-300">
-                <strong>Oportunidade.</strong> Pura oportunidade.
-              </p>
-            </div>
-
-            {/* Imagem com efeito */}
-            <div className="flex justify-center">
-              <div className="relative">
-                <div className="absolute inset-0 bg-linear-to-r from-[#d89900]/10 to-transparent rounded-2xl blur-2xl"></div>
-                <Image 
-                  src="/image2.jpg"
-                  alt="Equipamentos eletrônicos descartados"
-                  width={450}
-                  height={350}
-                  className="rounded-2xl shadow-2xl shadow-black/50 relative z-10 w-auto h-auto border border-zinc-800"
-                />
+                <ul className="mt-3 space-y-1.5 text-xs text-[#F2F2F2] sm:mt-4 sm:space-y-2 sm:text-sm">
+                  <li className="flex items-start gap-2"><Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#E7C66A]" /> Identificação de materiais de interesse</li>
+                  <li className="flex items-start gap-2"><Check aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-[#E7C66A]" /> Fundamentos e visão de mercado</li>
+                </ul>
               </div>
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* SEÇÃO 3: A OPORTUNIDADE - VERSÃO IMPACTANTE */}
-      <section className="py-16 md:py-32 relative overflow-hidden">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="grid md:grid-cols-2 gap-16 items-center">
-            {/* Imagem com destaque */}
-            <div className="flex justify-center order-2 md:order-1">
-              <div className="relative">
-                <div className="absolute inset-0 bg-linear-to-r from-[#d89900]/20 via-[#d89900]/10 to-transparent rounded-2xl blur-3xl"></div>
-                <Image 
-                  src="/image3.jpg"
-                  alt="Componentes eletrônicos valiosos"
-                  width={450}
-                  height={350}
-                  className="rounded-2xl shadow-2xl shadow-[#d89900]/30 relative z-10 w-auto h-auto border border-[#d89900]/30"
-                />
+          <div id="cadastro" className="relative w-full scroll-mt-5 rounded-2xl border border-[#B18C3E]/35 bg-linear-to-br from-[#202020] via-[#171717] to-[#111111] p-4 shadow-xl shadow-black/25 sm:p-7">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-0 h-px bg-linear-to-r from-transparent via-[#E7C66A]/60 to-transparent" />
+            <div className="mb-4">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#E7C66A]">
+                <Mail aria-hidden="true" className="h-4 w-4" /> {showPrototype ? 'Prévia dos canais' : 'Entrega por e-mail'}
               </div>
-            </div>
-
-            {/* Texto com impacto */}
-            <div className="text-center md:text-left order-1 md:order-2 animate-slide-up">
-              <h2 className="text-4xl md:text-5xl font-black mb-8 text-white leading-tight">
-                Veja o que quase ninguém enxerga
-              </h2>
-              <p className="text-lg md:text-xl text-gray-300 mb-8 leading-relaxed">
-                Dentro de muitos equipamentos eletrônicos existem materiais de <strong className="text-[#d89900]">altíssimo valor</strong> que movimentam um mercado crescente de reciclagem e reaproveitamento.
+              <h2 className="font-serif text-2xl leading-tight text-[#F2F2F2] sm:text-[1.75rem]">Receba seu e-book gratuito</h2>
+              <p className="mt-1 text-sm leading-relaxed text-[#C5C5C5]">
+                {showPrototype ? 'Conheça as opções planejadas para o novo funil.' : 'Preencha seus dados para solicitar o material.'}
               </p>
-              
-              <div className="space-y-4 mb-10">
-                <div className="flex items-center gap-3 text-lg text-gray-300">
-                  <TrendingUp className="w-6 h-6 text-[#d89900]" />
-                  <span>Mercado em crescimento de <strong>15% ao ano</strong></span>
-                </div>
-                <div className="flex items-center gap-3 text-lg text-gray-300">
-                  <Award className="w-6 h-6 text-[#d89900]" />
-                  <span>Demanda crescente por <strong>reciclagem responsável</strong></span>
-                </div>
-                <div className="flex items-center gap-3 text-lg text-gray-300">
-                  <Zap className="w-6 h-6 text-[#d89900]" />
-                  <span>Oportunidade de <strong>renda recorrente</strong></span>
-                </div>
-              </div>
-
-              <div className="bg-linear-to-r from-[#d89900]/20 to-transparent p-6 rounded-xl border border-[#d89900]/30">
-                <p className="text-xl font-bold text-white mb-2">
-                  O primeiro passo não é investir em máquinas.
-                </p>
-                <p className="text-2xl font-black text-[#d89900]">
-                  É aprender a reconhecer essas oportunidades.
-                </p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SEÇÃO 4: O QUE VOCÊ VAI APRENDER - VERSÃO PREMIUM */}
-      <section className="bg-linear-to-b from-black via-zinc-950 to-black py-16 md:py-32">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl md:text-5xl font-black mb-6 text-white">
-              Dentro do E-book você vai descobrir
-            </h2>
-            <p className="text-xl text-gray-400">
-              Conhecimento prático que você pode começar a aplicar hoje mesmo
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 gap-6">
-            {learningItems.map((item, idx) => {
-              const IconComponent = item.icon;
-              return (
-                <div 
-                  key={idx} 
-                  className="group relative flex items-start gap-4 p-6 bg-linear-to-br from-zinc-900/50 to-black rounded-xl border border-zinc-800 hover:border-[#d89900] transition-all duration-300 hover:shadow-[0_0_20px_rgba(216,153,0,0.2)]"
-                >
-                  <div className={`absolute inset-0 bg-linear-to-br ${item.color} rounded-xl opacity-0 group-hover:opacity-100 transition-opacity duration-300`}></div>
-                  <IconComponent className="w-8 h-8 text-[#d89900] shrink-0 mt-1 relative z-10" />
-                  <p className="text-gray-300 text-lg font-semibold relative z-10 group-hover:text-white transition-colors">{item.title}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* SEÇÃO 5: PARA QUEM É - VERSÃO INCLUSIVA */}
-      <section className="py-16 md:py-32">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <h2 className="text-4xl md:text-5xl font-black mb-16 text-center text-white">
-            Este ebook é para você se...
-          </h2>
-          <div className="grid md:grid-cols-2 gap-16 items-center">
-            {/* Lista com ícones */}
-            <div className="space-y-4">
-              {[
-                { icon: Target,   text: 'Quer conhecer um mercado em crescimento' },
-                { icon: Lightbulb, text: 'Busca gerar uma nova fonte de renda' },
-                { icon: Globe,    text: 'Deseja trabalhar com sustentabilidade' },
-                { icon: Search,   text: 'Quer entender o valor dos resíduos eletrônicos' },
-                { icon: Rocket,   text: 'Procura oportunidades pouco conhecidas' },
-                { icon: Briefcase, text: 'Quer começar um negócio com baixo investimento' },
-              ].map((item, idx) => (
-                <div key={idx} className="flex items-center gap-4 p-4 bg-zinc-900/50 rounded-lg border border-zinc-800 hover:border-[#d89900]/50 transition-colors group">
-                  <item.icon className="w-6 h-6 text-[#d89900] shrink-0" />
-                  <p className="text-gray-300 text-lg group-hover:text-[#d89900] transition-colors">{item.text}</p>
-                </div>
-              ))}
             </div>
 
-            {/* Imagem */}
-            <div className="flex justify-center">
-              <div className="relative">
-                <div className="absolute inset-0 bg-linear-to-r from-[#d89900]/10 to-transparent rounded-2xl blur-2xl"></div>
-                <Image 
-                  src="/image4.jpg"
-                  alt="Pessoas analisando componentes eletrônicos"
-                  width={400}
-                  height={450}
-                  className="rounded-2xl shadow-2xl shadow-black/50 relative z-10 w-auto h-auto border border-zinc-800"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+            {showPrototype ? <DeliveryPrototype privacyHref={privacyHref} /> : <EbookLeadForm privacyHref={privacyHref} />}
 
-      {/* SEÇÃO 6: SOBRE O PROFESSOR - VERSÃO PREMIUM */}
-      <section className="bg-linear-to-b from-black via-zinc-950 to-black py-16 md:py-32">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <h2 className="text-4xl md:text-5xl font-black mb-16 text-center text-white">
-            Conheça quem criou este material
-          </h2>
-          <div className="flex flex-col md:flex-row items-center gap-16">
-            {/* Foto */}
-            <div className="md:w-1/2 flex justify-center">
-              <div className="relative">
-                <div className="absolute inset-0 bg-linear-to-r from-[#d89900]/20 to-transparent rounded-2xl blur-3xl"></div>
-                <Image 
-                  src="/prof_Goulart.webp"
-                  alt="Professor Goulart"
-                  width={350}
-                  height={400}
-                  className="rounded-2xl shadow-2xl shadow-[#d89900]/30 relative z-10 w-auto h-auto border border-[#d89900]/20"
-                />
-              </div>
-            </div>
-
-            {/* Texto */}
-            <div className="md:w-1/2">
-              <h3 className="text-3xl font-black text-white mb-6">Prof. Goulart</h3>
-              <p className="text-lg text-gray-300 mb-6 leading-relaxed">
-                Professor Goulart dedica seu trabalho ao estudo do <strong>Garimpo Urbano</strong> e da recuperação de valor presente em resíduos eletrônicos.
-              </p>
-              <p className="text-lg text-gray-300 mb-8 leading-relaxed">
-                Sua missão é tornar esse conhecimento acessível para que mais pessoas possam enxergar <strong className="text-[#d89900]">oportunidades onde antes viam apenas descarte</strong>.
-              </p>
-              <div className="bg-linear-to-r from-[#d89900]/10 to-transparent p-6 rounded-xl border border-[#d89900]/20 mb-8">
-                <p className="text-gray-300 italic">
-                  &quot;O maior garimpo do século XXI não está nas montanhas. Está nas cidades. E você pode ser parte dessa transformação.&ldquo;
-                </p>
-              </div>
-
-              <p className="text-gray-500 text-sm mt-8 leading-relaxed">
-                Você vai conhecer melhor a trajetória do Prof. Goulart nos próximos dias - por enquanto, o mais importante é dar o primeiro passo.
-              </p>
-              
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* SEÇÃO 7: CTA FINAL - VERSÃO IMPACTANTE */}
-      <section className="py-16 md:py-32 relative overflow-hidden">
-        
-        <div className="container mx-auto px-4 max-w-6xl relative z-10">
-          <div className="grid md:grid-cols-2 gap-16 items-center">
-            {/* Mockup */}
-            <div className="flex justify-center">
-              <div className="relative">
-                <div className="absolute inset-0 bg-linear-to-r from-[#d89900]/30 to-transparent rounded-2xl blur-3xl"></div>
-                <Image 
-                  src="/capa-ebook-3D.png"
-                  alt="Mockup do E-book"
-                  width={380}
-                  height={500}
-                  className="rounded-2xl shadow-2xl shadow-[#d89900]/40 relative z-10 w-auto h-auto border border-[#d89900]/30"
-                />
-              </div>
-            </div>
-
-            {/* CTA */}
-            <div className="text-center md:text-left">
-              <h2 className="text-4xl md:text-5xl font-black mb-8 text-white leading-tight">
-                Pronto para começar?
-              </h2>
-              <p className="text-xl md:text-2xl text-gray-300 mb-6 leading-relaxed">
-                O conhecimento é o primeiro investimento. Receba gratuitamente o ebook e descubra por que o maior garimpo do século XXI está muito mais perto do que você imagina.
-              </p>
-
-              <div className="space-y-4 mb-10">
-                <div className="flex items-center gap-3 text-gray-300">
-                  <Sparkles className="w-5 h-5 text-[#d89900]" />
-                  <span>Acesso imediato ao material completo</span>
-                </div>
-                <div className="flex items-center gap-3 text-gray-300">
-                  <Lock className="w-5 h-5 text-[#d89900]" />
-                  <span>Sem compromisso, sem cobranças futuras</span>
-                </div>
-                <div className="flex items-center gap-3 text-gray-300">
-                  <TrendingUp className="w-5 h-5 text-[#d89900]" />
-                  <span>Descubra como transformar conhecimento em oportunidade</span>
-                </div>
-              </div>
-
-              <a 
-                href="#hero"
-                className="inline-block bg-linear-to-r from-[#d89900] to-[#F7FA83] text-black font-black text-lg md:text-xl py-5 px-12 rounded-xl hover:shadow-[0_0_50px_rgba(216,153,0,0.7)] transition-all shadow-[0_0_30px_rgba(216,153,0,0.4)] hover:scale-110 transform"
+            {IS_DEVELOPMENT && (
+              <button
+                type="button"
+                onClick={() => setPreviewChannels((previous) => !previous)}
+                aria-pressed={showPrototype}
+                className="mt-4 text-xs text-[#E7C66A] underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-[#E7C66A]"
               >
-                ↑ VOLTAR E BAIXAR AGORA
-              </a>
+                {showPrototype ? 'Voltar ao formulário operacional' : 'Desenvolvimento: visualizar canais futuros (sem envio)'}
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* 02. A DESCOBERTA */}
+      <section aria-labelledby="discovery-title" className="border-b border-[#B18C3E]/20 bg-[#111111]">
+        <div className={`${containerStyles} grid items-center gap-7 py-12 md:grid-cols-2 md:gap-12 md:py-16`}>
+          <div>
+            <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E7C66A] sm:text-xs">A descoberta</p>
+            <h2 id="discovery-title" className="font-serif text-[clamp(1.8rem,4vw,2.9rem)] leading-[1.15] tracking-tight">
+              Nem tudo que é descartado <span className="text-[#E7C66A]">perdeu seu valor.</span>
+            </h2>
+            <div className="mt-4 space-y-3 text-sm leading-relaxed text-[#C5C5C5] md:text-base">
+              <p>Computadores, placas eletrônicas e outros equipamentos podem conter metais de interesse, como ouro, prata e paládio, além de materiais que podem retornar à cadeia produtiva.</p>
+              <p>O Garimpo Urbano envolve conhecer esses materiais, avaliar suas possibilidades de reaproveitamento e compreender o contexto técnico e econômico da recuperação.</p>
+              <p className="border-l-2 border-[#B18C3E] pl-3 text-[#F2F2F2]">O potencial depende da composição, do volume, dos custos, do mercado e das condições de recuperação. Não é garantia de retorno financeiro.</p>
+            </div>
+          </div>
+          <figure className="overflow-hidden rounded-xl border border-[#B18C3E]/25 bg-[#090909] p-2">
+            <Image src="/image3.jpg" alt="Componentes de equipamentos eletrônicos" width={450} height={350} sizes="(max-width: 767px) 90vw, 45vw" className="h-auto w-full rounded-lg object-cover" />
+          </figure>
+        </div>
+      </section>
+
+      {/* 03. CONTEUDO DO MATERIAL */}
+      <section aria-labelledby="learning-title" className="border-b border-[#B18C3E]/20 bg-[#090909]">
+        <div className={`${containerStyles} py-12 md:py-16`}>
+          <SectionHeading eyebrow="Dentro do e-book" title="O que você vai aprender" id="learning-title" description="Uma introdução ao conhecimento técnico e à visão de mercado que sustentam o Garimpo Urbano." />
+          <ul className="mx-auto grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {LEARNING_ITEMS.map(({ icon: Icon, title, description }) => (
+              <li key={title} className="flex items-start gap-3 rounded-xl border border-[#B18C3E]/20 bg-[#171717] p-4 sm:p-5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#B18C3E]/25 bg-[#B18C3E]/10">
+                  <Icon aria-hidden="true" className="h-5 w-5 text-[#E7C66A]" />
+                </span>
+                <div>
+                  <h3 className="font-serif text-lg leading-tight text-[#E7C66A]">{title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#C5C5C5]">{description}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* 04. AUTORIDADE: CONTEUDO INSTITUCIONAL DA MGU, SEM OFERTA PAGA */}
+      <section aria-labelledby="author-title" className="border-b border-[#B18C3E]/20 bg-[radial-gradient(ellipse_at_top_left,#292318_0%,#171717_35%,#090909_85%)]">
+        <div className={`${containerStyles} py-12 md:py-16`}>
+          <div className="mx-auto grid max-w-5xl items-center gap-7 md:grid-cols-[0.75fr_1.25fr] md:gap-12">
+            <figure className="mx-auto w-full max-w-[250px] overflow-hidden rounded-xl border border-[#B18C3E]/35 bg-[#171717] p-2 md:max-w-[300px]">
+              <Image src="/autor.webp" alt="Retrato do Professor José Goulart Filho" width={340} height={340} sizes="(max-width: 767px) 250px, 300px" className="aspect-square h-auto w-full rounded-lg object-cover" />
+              <figcaption className="px-3 py-4">
+                <p className="font-serif text-xl leading-tight text-[#E7C66A]">José Goulart Filho</p>
+                <p className="mt-1 text-xs text-[#AFAFAF]">Mentor e educador do Garimpo Urbano</p>
+              </figcaption>
+            </figure>
+            <div>
+              <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E7C66A] sm:text-xs">Conheça o autor</p>
+              <h2 id="author-title" className="font-serif text-[clamp(1.8rem,4vw,2.9rem)] leading-[1.15] tracking-tight">
+                Uma trajetória de conhecimento.<br />
+                <span className="text-[#E7C66A]">Uma missão de ensinar.</span>
+              </h2>
+              <p className="mt-4 text-sm leading-relaxed text-[#C5C5C5] md:text-base">O Prof. Goulart dedica sua trajetória à recuperação e ao refino de metais preciosos, conectando experiência prática e estudos acadêmicos dos processos metalúrgicos.</p>
+              <p className="mt-3 text-sm leading-relaxed text-[#C5C5C5] md:text-base">Seu propósito educacional é organizar e compartilhar esse conhecimento para desenvolver a capacidade de análise e a autonomia de quem deseja conhecer o Garimpo Urbano.</p>
+              <div className="mt-5 flex flex-wrap gap-x-5 gap-y-3 text-sm text-[#E7C66A]">
+                <span className="flex items-center gap-2"><FlaskConical aria-hidden="true" className="h-5 w-5 shrink-0" /> Experiência prática</span>
+                <span className="flex items-center gap-2"><GraduationCap aria-hidden="true" className="h-5 w-5 shrink-0" /> Estudos acadêmicos</span>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* SEÇÃO 8: GARANTIA E SEGURANÇA */}
-      <section className="bg-zinc-950 py-16 md:py-24">
-        <div className="container mx-auto px-4 max-w-5xl">
-          <h2 className="text-4xl font-black mb-12 text-center text-white">
-            Por que você pode confiar
-          </h2>
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              { icon: <Award className="w-12 h-12 text-[#d89900] mx-auto mb-4" />, title: 'Download Gratuito', desc: '100% gratuito, sem cobranças ocultas ou cartão de crédito' },
-              { icon: <Lock className="w-12 h-12 text-[#d89900] mx-auto mb-4" />,  title: 'Sem Compromisso',  desc: 'Você pode ler no seu tempo, sem pressão' },
-              { icon: <Zap className="w-12 h-12 text-[#d89900] mx-auto mb-4" />,   title: 'Acesso Imediato',  desc: 'Receba no seu e-mail em segundos' },
-            ].map((item, idx) => (
-              <div key={idx} className="text-center p-8 bg-black rounded-xl border border-zinc-800 hover:border-[#d89900]/50 transition-colors group">
-                {item.icon}
-                <h3 className="text-xl font-bold text-white mb-2">{item.title}</h3>
-                <p className="text-gray-400">{item.desc}</p>
-              </div>
+      {/* 05. FAQ E CTA FINAL */}
+      <section aria-labelledby="faq-title" className="bg-[#090909]">
+        <div className={`${containerStyles} py-12 md:py-16`}>
+          <SectionHeading eyebrow="Antes de solicitar" title="Dúvidas frequentes" id="faq-title" />
+          <div className="mx-auto max-w-3xl space-y-3">
+            {FAQ_ITEMS.map(({ question, answer }) => (
+              <details key={question} className="group rounded-xl border border-[#B18C3E]/20 bg-[#171717] open:border-[#B18C3E]/45">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-4 text-sm font-medium text-[#F2F2F2] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E7C66A] [&::-webkit-details-marker]:hidden sm:px-5 sm:text-base">
+                  {question}
+                  <ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-[#E7C66A] group-open:rotate-180" />
+                </summary>
+                <p className="border-t border-[#B18C3E]/15 px-4 py-4 text-sm leading-relaxed text-[#C5C5C5] sm:px-5">{answer}</p>
+              </details>
             ))}
+          </div>
+          <div className="mx-auto mt-9 max-w-3xl rounded-2xl border border-[#B18C3E]/35 bg-linear-to-br from-[#202020] to-[#111111] p-5 text-center sm:mt-12 sm:p-9">
+            <h3 className="font-serif text-2xl leading-tight text-[#F2F2F2] sm:text-3xl">O primeiro passo é conhecer.</h3>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-[#C5C5C5] sm:text-base">Solicite gratuitamente o e-book e comece a compreender o valor que pode existir nos resíduos eletrônicos.</p>
+            <SignupLink className="mt-5 w-full sm:w-auto" />
           </div>
         </div>
       </section>
 
-      {/* SEÇÃO 9: FAQ - VERSÃO EXPANDIDA */}
-      <section className="py-16 md:py-24">
-        <div className="container mx-auto px-4 max-w-3xl">
-          <h2 className="text-4xl font-black mb-12 text-center text-white">
-            Dúvidas Frequentes
-          </h2>
-          <div className="space-y-4">
-            {faqItems.map((item, idx) => (
-              <div key={idx} className="border border-zinc-800 rounded-xl overflow-hidden hover:border-[#d89900]/50 transition-colors">
-                <button
-                  onClick={() => setExpandedFaq(expandedFaq === idx ? null : idx)}
-                  className="w-full px-6 py-5 bg-zinc-900 hover:bg-zinc-800 transition-colors flex items-center justify-between text-left group"
-                >
-                  <span className="font-bold text-white text-lg group-hover:text-[#d89900] transition-colors">{item.pergunta}</span>
-                  {expandedFaq === idx ? (
-                    <ChevronUp className="w-6 h-6 text-[#d89900] shrink-0" />
-                  ) : (
-                    <ChevronDown className="w-6 h-6 text-[#d89900] shrink-0" />
-                  )}
-                </button>
-                {expandedFaq === idx && (
-                  <div className="px-6 py-5 bg-black border-t border-zinc-800">
-                    <p className="text-gray-300 text-lg leading-relaxed">{item.resposta}</p>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+      <footer className="border-t border-[#B18C3E]/20 bg-[#090909]">
+        <div className={`${containerStyles} space-y-3 py-6 text-center text-xs leading-relaxed text-[#AFAFAF]`}>
+          <p>© {new Date().getFullYear()} Garimpo Urbano. Todos os direitos reservados.</p>
+          <p><PrivacyLink href={privacyHref} /></p>
         </div>
-      </section>
-
-      {/* FOOTER */}
-      <footer className="w-full py-12 border-t border-zinc-900 text-center text-zinc-600 text-sm">
-        <p>© {new Date().getFullYear()} Mentoria Garimpo Urbano. Todos os direitos reservados.</p>
       </footer>
-
-      {/* CSS Animations */}
-      <style jsx>{`
-        @keyframes fade-in {
-          from {
-            opacity: 0;
-          }
-          to {
-            opacity: 1;
-          }
-        }
-
-        @keyframes slide-up {
-          from {
-            opacity: 0;
-            transform: translateY(30px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-
-        @keyframes float {
-          0%, 100% {
-            transform: translateY(0px);
-          }
-          50% {
-            transform: translateY(-20px);
-          }
-        }
-
-        .animate-fade-in {
-          animation: fade-in 0.6s ease-out;
-        }
-
-        .animate-slide-up {
-          animation: slide-up 0.8s ease-out forwards;
-          opacity: 0;
-        }
-
-        .animate-float {
-          animation: float 3s ease-in-out infinite;
-        }
-      `}</style>
-    </main>
+    </div>
   );
 }
